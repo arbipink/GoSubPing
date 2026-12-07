@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"sync"
 	"time"
 )
 
@@ -23,17 +24,28 @@ func main() {
 	startTotalTime := time.Now()
 
 	scanner := bufio.NewScanner(file)
+	wg := sync.WaitGroup{}
+	limit := make(chan struct{}, 10)
+
 	for scanner.Scan() {
 		url := scanner.Text()
 
-		latencyLoopTime, status, err := checkURL(&client, url)
-		if err != nil {
-			fmt.Println("Error: ", err)
-			continue
-		}
+		limit <- struct{}{}
+		wg.Add(1)
 
-		printResult(latencyLoopTime, status, url)
+		go func(url string) {
+			defer wg.Done()
+			defer func() { <-limit }()
+			latencyLoopTime, status, err := checkURL(&client, url)
+			if err != nil {
+				fmt.Println("Error: ", err)
+				return
+			}
+			printResult(latencyLoopTime, status, url)
+		}(url)
 	}
+
+	wg.Wait()
 
 	if err := scanner.Err(); err != nil {
 		fmt.Println("Error: ", err)
@@ -47,7 +59,7 @@ func main() {
 func checkURL(client *http.Client, url string) (time.Duration, string, error) {
 	startLoopTime := time.Now()
 	resp, err := client.Get(url)
-	latencyLoopTime := time.Since(startLoopTime.Local())
+	latencyLoopTime := time.Since(startLoopTime)
 	if err != nil {
 		return 0, "", err
 	}
@@ -56,8 +68,6 @@ func checkURL(client *http.Client, url string) (time.Duration, string, error) {
 	return latencyLoopTime, resp.Status, nil
 }
 
-func printResult(latencyLoopTime time.Duration, status string, url string) {
-	fmt.Println("Latency: ", latencyLoopTime)
-	fmt.Println("Status: ", status)
-	fmt.Println(url)
+func printResult(latency time.Duration, status, url string) {
+	fmt.Printf("Latency: %v | Status: %s | %s\n", latency, status, url)
 }
