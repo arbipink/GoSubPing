@@ -1,29 +1,51 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"net/http"
+	"os"
 	"time"
 )
 
 func main() {
-	url := "https://google.com"
+	file, err := os.Open("domain.txt")
+	if err != nil {
+		fmt.Println("Error: ", err)
+		return
+	}
+	defer file.Close()
 
 	client := http.Client{
 		Timeout: 5 * time.Second,
 	}
 
-	start := time.Now()
-	resp, err := client.Get(url)
-	latency := time.Since(start)
+	startTotalTime := time.Now()
 
-	if err != nil {
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		line := scanner.Text()
+		startLoopTime := time.Now()
+		resp, err := client.Get(line)
+		latencyLoopTime := time.Since(startLoopTime.Local())
+
+		if err != nil {
+			fmt.Println("Error: ", err)
+			return
+		}
+
+		defer resp.Body.Close()
+
+		fmt.Println("Latency: ", latencyLoopTime)
+		fmt.Println("Status: ", resp.Status)
+		fmt.Println(line)
+	}
+
+	if err := scanner.Err(); err != nil {
 		fmt.Println("Error: ", err)
 		return
 	}
 
-	defer resp.Body.Close()
-
-	fmt.Println("Latency: ", latency)
-	fmt.Println("Status: ", resp.Status)
+	totalTime := time.Since(startTotalTime)
+	fmt.Println("Total time: ", totalTime)
 }
