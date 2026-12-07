@@ -24,21 +24,15 @@ func main() {
 
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
-		line := scanner.Text()
-		startLoopTime := time.Now()
-		resp, err := client.Get(line)
-		latencyLoopTime := time.Since(startLoopTime.Local())
+		url := scanner.Text()
 
+		latencyLoopTime, status, err := checkURL(&client, url)
 		if err != nil {
 			fmt.Println("Error: ", err)
-			return
+			continue
 		}
 
-		defer resp.Body.Close()
-
-		fmt.Println("Latency: ", latencyLoopTime)
-		fmt.Println("Status: ", resp.Status)
-		fmt.Println(line)
+		printResult(latencyLoopTime, status, url)
 	}
 
 	if err := scanner.Err(); err != nil {
@@ -48,4 +42,22 @@ func main() {
 
 	totalTime := time.Since(startTotalTime)
 	fmt.Println("Total time: ", totalTime)
+}
+
+func checkURL(client *http.Client, url string) (time.Duration, string, error) {
+	startLoopTime := time.Now()
+	resp, err := client.Get(url)
+	latencyLoopTime := time.Since(startLoopTime.Local())
+	if err != nil {
+		return 0, "", err
+	}
+	defer resp.Body.Close()
+
+	return latencyLoopTime, resp.Status, nil
+}
+
+func printResult(latencyLoopTime time.Duration, status string, url string) {
+	fmt.Println("Latency: ", latencyLoopTime)
+	fmt.Println("Status: ", status)
+	fmt.Println(url)
 }
